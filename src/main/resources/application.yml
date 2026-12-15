@@ -1,0 +1,33 @@
+server:
+  port: 8080
+
+spring:
+  web:
+    resources:
+      static-locations: classpath:/static/
+
+# ────────────────── 大模型配置（当前：Kilo 免登录网关）──────────────────
+deepseek:
+  api-key: ""                               # 免登录，不需要 key
+  base-url: https://api.kilo.ai/api/gateway
+  model: nvidia/nemotron-3.5-super-vl:free  # 免费模型（已实测 content 正常返回）
+  max-tokens: 16384                          # 模型支持到 131072，脚本生成输出较大
+  temperature: 0.8
+  max-retries: 3
+  json-mode: true    # nemotron 免费模型支持 response_format=json_object，已验证
+
+  # ── 备选自由切换 ──
+  #
+  # # DeepSeek 官方（需有效的 DEEPSEEK_API_KEY 环境变量）：
+  # deepseek:
+  #   api-key: ${DEEPSEEK_API_KEY:your-api-key-here}
+  #   base-url: https://api.deepseek.com
+  #   model: deepseek-chat
+  #   max-tokens: 8192
+  #   temperature: 0.8
+  #   max-retries: 3
+  #   json-mode: true
+
+logging:
+  level:
+    com.murder.designer: DEBUG
