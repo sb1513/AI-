@@ -68,6 +68,11 @@
           <span v-if="s.detail" class="progress-step__detail">{{ s.detail }}</span>
         </li>
       </ul>
+      <div class="progress-actions">
+        <button type="button" class="dsh-btn dsh-btn--danger" @click="onStop">
+          ⏹ 停止生成
+        </button>
+      </div>
     </section>
 
     <section v-if="store.error" class="dsh-card error-card">
@@ -84,15 +89,17 @@ import { randomInspiration } from '../data/presets'
 import type { GenerateRequest } from '../types'
 
 const router = useRouter()
-const { state: store, startGeneration, clearError } = useGenerationStore()
+const { state: store, startGeneration, stopGeneration, clearError } = useGenerationStore()
 
+// 每次进入页面自动随机一个灵感，而非固定"民国豪门恩怨"
+const initInsp = randomInspiration()
 const form = reactive<GenerateRequest>({
-  theme: '民国豪门恩怨',
-  era: '民国',
-  playerCount: 6,
-  durationHours: 3,
-  horrorLevel: 3,
-  extraRequirements: '',
+  theme: initInsp.theme,
+  era: initInsp.era,
+  playerCount: initInsp.playerCount,
+  durationHours: initInsp.durationHours,
+  horrorLevel: initInsp.horrorLevel,
+  extraRequirements: initInsp.extraRequirements,
   mode: 'LLM_SMALL_COOP'
 })
 
@@ -106,6 +113,10 @@ async function onSubmit() {
       router.push({ name: 'preview', params: { id: pkg.meta.scriptId } })
     }
   })
+}
+
+function onStop() {
+  stopGeneration()
 }
 
 function onRandom() {
@@ -233,6 +244,26 @@ function onRandom() {
 
 .error-card__text {
   color: var(--dsw-alias-state-error-primary);
+}
+
+.progress-actions {
+  margin-top: 16px;
+  text-align: center;
+}
+
+.dsh-btn--danger {
+  background: var(--dsw-alias-state-error-primary, #e74c3c);
+  color: #fff;
+  border: none;
+  padding: 10px 32px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.95rem;
+  transition: opacity 0.15s;
+}
+
+.dsh-btn--danger:hover {
+  opacity: 0.85;
 }
 
 @media (max-width: 640px) {

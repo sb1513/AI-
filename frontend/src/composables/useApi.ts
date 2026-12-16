@@ -1,4 +1,4 @@
-import type { GenerateRequest, GenerationProgress, Meta, ScriptPackage } from '../types'
+import type { GenerateRequest, GenerationProgress, Meta, ScriptPackage, ComparisonReport } from '../types'
 
 const BASE = '/api'
 
@@ -110,5 +110,43 @@ export function useApi() {
     return `${BASE}/export/${id}/pdf`
   }
 
-  return { generate, generateStream, getPackage, listScripts, deleteScript, getPdfUrl }
+  /** 停止当前进行中的生成 */
+  async function stopGeneration(): Promise<boolean> {
+    const resp = await fetch(`${BASE}/generate/stop`, { method: 'POST' })
+    if (!resp.ok) return false
+    return resp.json()
+  }
+
+  // ── 对比实验报告 ──
+
+  async function saveComparison(report: ComparisonReport): Promise<ComparisonReport> {
+    const resp = await fetch(`${BASE}/comparisons`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(report)
+    })
+    if (!resp.ok) throw new Error(`保存报告失败: HTTP ${resp.status}`)
+    return resp.json()
+  }
+
+  async function listComparisons(): Promise<ComparisonReport[]> {
+    const resp = await fetch(`${BASE}/comparisons`)
+    if (!resp.ok) return []
+    return resp.json()
+  }
+
+  async function getComparison(id: string): Promise<ComparisonReport | null> {
+    const resp = await fetch(`${BASE}/comparisons/${id}`)
+    if (!resp.ok) return null
+    return resp.json()
+  }
+
+  async function deleteComparison(id: string): Promise<boolean> {
+    const resp = await fetch(`${BASE}/comparisons/${id}`, { method: 'DELETE' })
+    if (!resp.ok) return false
+    return resp.json()
+  }
+
+  return { generate, generateStream, getPackage, listScripts, deleteScript, getPdfUrl, stopGeneration,
+           saveComparison, listComparisons, getComparison, deleteComparison }
 }

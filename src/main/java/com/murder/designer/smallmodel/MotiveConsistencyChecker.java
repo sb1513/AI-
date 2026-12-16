@@ -6,14 +6,18 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.util.*;
-import java.util.stream.Collectors;
 
 /**
  * 人物动机一致性检测器。
  * <p>
- * 策略：通过 TF-IDF 词频向量计算角色背景/性格与行为（时间线中参与的事件）之间的余弦相似度，
+ * 策略：将角色背景/性格与行为（时间线中参与的事件 + 真相）分词后向量化，计算两者的余弦相似度。
  * 若某个角色的动机与行为相似度过低则判定为动机不一致。
  * 这模拟了 Sentence-BERT 的语义相似度检测思路，使用轻量级 Java 实现。
+ * </p>
+ * <p>
+ * 说明：同一剧本内的两两比较只有 2~5 篇文档，IDF 在此尺度下无统计意义，且会把
+ * 「同时出现在动机与行为中的词」权重压到 0，反而抹掉了最关键的共现信号。
+ * 因此这里直接采用词频（TF）余弦相似度，配合中文 bigram 分词。
  * </p>
  */
 @Component
@@ -26,9 +30,6 @@ public class MotiveConsistencyChecker {
         List<LogicIssue> issues = new ArrayList<>();
         if (characters == null || characters.isEmpty()) return issues;
 
-        // 构建全局 IDF
-        Map<String, Double> idf = buildIdf(characters, timeline, truth);
-
         for (GameCharacter ch : characters) {
             // 角色个人属性文本（动机来源）
             String motiveText = buildMotiveText(ch);
@@ -37,10 +38,7 @@ public class MotiveConsistencyChecker {
 
             if (motiveText.isBlank() || actionText.isBlank()) continue;
 
-            double similarity = cosineSimilarity(
-                tfIdfVector(motiveText, idf),
-                tfIdfVector(actionText, idf)
-            );
+            double similarity = cosineSimilarity(tfVector(motiveText), tfVector(actionText));
 
             if (similarity < SIMILARITY_THRESHOLD) {
                 issues.add(new LogicIssue(
@@ -57,49 +55,18 @@ public class MotiveConsistencyChecker {
         return issues;
     }
 
-    // ── TF-IDF 工具 ──
+    // ── 词频向量工具 ──
 
-    private Map<String, Double> buildIdf(List<GameCharacter> characters, List<TimelineEvent> timeline, String truth) {
-        int totalDocs = 0;
-        Map<String, Integer> df = new HashMap<>();
-
-        for (GameCharacter c : characters) {
-            Set<String> terms = tokenize(buildMotiveText(c));
-            terms.forEach(t -> df.merge(t, 1, Integer::sum));
-            totalDocs++;
-        }
-        for (TimelineEvent e : timeline) {
-            Set<String> terms = tokenize(e.event());
-            terms.forEach(t -> df.merge(t, 1, Integer::sum));
-            totalDocs++;
-        }
-        if (truth != null) {
-            Set<String> terms = tokenize(truth);
-            terms.forEach(t -> df.merge(t, 1, Integer::sum));
-            totalDocs++;
-        }
-
-        if (totalDocs == 0) return Map.of();
-        int N = totalDocs;
-        Map<String, Double> idf = new HashMap<>();
-        df.forEach((term, count) -> idf.put(term, Math.log((double) N / (1 + count))));
-        return idf;
-    }
-
-    private Map<String, Double> tfIdfVector(String text, Map<String, Double> idf) {
+    private Map<String, Double> tfVector(String text) {
         Map<String, Double> vec = new HashMap<>();
-        List<String> tokens = tokenizeList(text);
+        List<String> tokens = tokenize(text);
         if (tokens.isEmpty()) return vec;
 
         int total = tokens.size();
         Map<String, Integer> tf = new HashMap<>();
         tokens.forEach(t -> tf.merge(t, 1, Integer::sum));
 
-        tf.forEach((term, count) -> {
-            double tfVal = (double) count / total;
-            double idfVal = idf.getOrDefault(term, 0.0);
-            vec.put(term, tfVal * idfVal);
-        });
+        tf.forEach((term, count) -> vec.put(term, (double) count / total));
         return vec;
     }
 
@@ -118,17 +85,8 @@ public class MotiveConsistencyChecker {
         return dot / (Math.sqrt(normA) * Math.sqrt(normB));
     }
 
-    private Set<String> tokenize(String text) {
-        if (text == null || text.isBlank()) return Set.of();
-        return Set.copyOf(tokenizeList(text));
-    }
-
-    private List<String> tokenizeList(String text) {
-        if (text == null || text.isBlank()) return List.of();
-        return Arrays.stream(text.split("[\\s\\p{Punct}，。！？、；：\"\"''（）《》]+"))
-            .map(String::trim)
-            .filter(s -> s.length() >= 1)
-            .collect(Collectors.toList());
+    private List<String> tokenize(String text) {
+        return TextTokenizer.tokenize(text);
     }
 
     private String buildMotiveText(GameCharacter ch) {

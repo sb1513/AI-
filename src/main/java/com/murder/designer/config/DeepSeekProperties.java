@@ -27,6 +27,12 @@ public class DeepSeekProperties {
     /** API 调用失败最大重试次数 */
     private int maxRetries = 3;
 
+    /** 建立连接超时（秒），避免免费网关挂起时无限等待 */
+    private int connectTimeoutSeconds = 15;
+
+    /** 读取响应超时（秒），max_tokens 较大时生成耗时长，需放宽 */
+    private int readTimeoutSeconds = 120;
+
     /** 是否启用 JSON 结构化输出（response_format=json_object），免费端点通常不支持，需设为 false */
     private boolean jsonMode = true;
 
@@ -47,6 +53,12 @@ public class DeepSeekProperties {
 
     public int getMaxRetries() { return maxRetries; }
     public void setMaxRetries(int maxRetries) { this.maxRetries = maxRetries; }
+
+    public int getConnectTimeoutSeconds() { return connectTimeoutSeconds; }
+    public void setConnectTimeoutSeconds(int connectTimeoutSeconds) { this.connectTimeoutSeconds = connectTimeoutSeconds; }
+
+    public int getReadTimeoutSeconds() { return readTimeoutSeconds; }
+    public void setReadTimeoutSeconds(int readTimeoutSeconds) { this.readTimeoutSeconds = readTimeoutSeconds; }
 
     public boolean isJsonMode() { return jsonMode; }
     public void setJsonMode(boolean jsonMode) { this.jsonMode = jsonMode; }

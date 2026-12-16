@@ -1,8 +1,9 @@
 package com.murder.designer.llm;
 
-import com.murder.designer.model.GenerateRequest;
-import com.murder.designer.model.LogicIssue;
+import com.murder.designer.model.*;
 import org.springframework.stereotype.Component;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.util.List;
 import java.util.StringJoiner;
@@ -26,6 +27,12 @@ public class PromptFactory {
         3. 人物动机必须合理、时间线必须自洽、线索必须能形成闭环。
         4. 所有输出严格遵循下方指定的 JSON 结构，只输出 JSON，不输出任何解释或 markdown 代码块。
         """;
+
+    private final ObjectMapper objectMapper;
+
+    public PromptFactory(ObjectMapper objectMapper) {
+        this.objectMapper = objectMapper;
+    }
 
     /**
      * 构造角色生成提示词。
@@ -186,18 +193,104 @@ public class PromptFactory {
     }
 
     /**
-     * 构造修复提示词：将小模型检测到的问题反馈给大模型进行修复。
+     * 构造角色修复提示词：携带当前有问题的角色 JSON + 检测到的问题，要求针对性修复。
      */
-    public List<ChatMessage> repair(List<LogicIssue> issues) {
+    public List<ChatMessage> repairCharacters(GenerateRequest req, List<GameCharacter> currentCharacters,
+                                              List<LogicIssue> issues) {
+        String user = String.format("""
+            以下是你之前生成的角色数据，但小模型逻辑检测发现了问题。请根据问题描述修复角色设定，
+            解决动机不一致、关系不完整等问题，然后重新输出完整的角色 JSON。
+
+            题材：%s，时代背景：%s，恐怖程度：%d
+
+            ── 当前角色数据 ──
+            %s
+
+            ── 检测到的逻辑问题 ──
+            %s
+
+            请修复后按此 JSON 结构输出（relations.target 使用角色姓名；roleType 取值 NORMAL/VICTIM/MURDERER）：
+            {"characters": [
+              {"id":"C1","name":"张三","age":30,"gender":"男","occupation":"...",
+               "appearance":"外貌描述","personality":"性格","background":"背景故事",
+               "secretMission":"秘密任务/隐藏动机",
+               "relations":[{"target":"李四","relation":"仇人","detail":"具体关系"}],
+               "roleType":"NORMAL"}
+            ]}
+            """,
+            req.theme(), req.era(), req.horrorLevel(),
+            toJson(currentCharacters), formatIssues(issues));
+        return List.of(ChatMessage.system(SYSTEM_PROMPT), ChatMessage.user(user));
+    }
+
+    /**
+     * 构造时间线修复提示词。
+     */
+    public List<ChatMessage> repairTimeline(GenerateRequest req, String charactersSummary, String truth,
+                                            List<TimelineEvent> currentTimeline, List<LogicIssue> issues) {
+        String user = String.format("""
+            以下是你之前生成的时间线数据，但小模型逻辑检测发现了时间线矛盾或动机冲突问题。
+            请根据问题描述修复时间线，然后重新输出。
+
+            角色信息：%s
+            真相：%s
+
+            ── 当前时间线数据 ──
+            %s
+
+            ── 检测到的逻辑问题 ──
+            %s
+
+            请修复后按此 JSON 结构输出（time 使用 HH:mm 或"案发前X小时"等可比较格式）：
+            {"timeline": [{"time":"20:00","event":"事件描述","involved":["张三","李四"]}]}
+            """,
+            charactersSummary, truth, toJson(currentTimeline), formatIssues(issues));
+        return List.of(ChatMessage.system(SYSTEM_PROMPT), ChatMessage.user(user));
+    }
+
+    /**
+     * 构造线索卡修复提示词。
+     */
+    public List<ChatMessage> repairClues(GenerateRequest req, String charactersSummary, String timelineSummary,
+                                         String truth, List<ClueCard> currentClues, List<LogicIssue> issues) {
+        String user = String.format("""
+            以下是你之前生成的线索卡数据，但小模型逻辑检测发现了孤立线索或线索冗余问题。
+            请根据问题描述修复线索卡，确保每条线索都能指向真相、形成闭环，然后重新输出。
+
+            角色信息：%s
+            时间线：%s
+            真相：%s
+
+            ── 当前线索卡数据 ──
+            %s
+
+            ── 检测到的逻辑问题 ──
+            %s
+
+            请修复后按此 JSON 结构输出（type 取值 PHYSICAL/WITNESS）：
+            {"clueCards": [
+              {"id":"K1","round":1,"type":"PHYSICAL","location":"书房",
+               "content":"线索内容","isPublic":true,"relatedCharacter":"张三","hint":"调查提示"}
+            ]}
+            """,
+            charactersSummary, timelineSummary, truth, toJson(currentClues), formatIssues(issues));
+        return List.of(ChatMessage.system(SYSTEM_PROMPT), ChatMessage.user(user));
+    }
+
+    private String toJson(Object obj) {
+        try {
+            return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(obj);
+        } catch (Exception e) {
+            return String.valueOf(obj);
+        }
+    }
+
+    private String formatIssues(List<LogicIssue> issues) {
         StringJoiner sj = new StringJoiner("\n");
         for (LogicIssue i : issues) {
             sj.add("- [" + i.severity() + "][" + i.type() + "] 位置：" + i.location()
                 + " 问题：" + i.description() + " 建议：" + i.suggestion());
         }
-        String user = String.format("""
-            小模型逻辑检测发现以下问题，请据此修复剧本内容并重新输出完整 JSON（结构与之前一致，只输出 JSON）：
-            %s
-            """, sj);
-        return List.of(ChatMessage.system(SYSTEM_PROMPT), ChatMessage.user(user));
+        return sj.toString();
     }
 }

@@ -89,6 +89,12 @@
           虽然协同模式生成时间略长（+额外检测修复轮次），但剧本质量显著提升，
           充分体现了"大模型+小模型"协同架构的优势。
         </p>
+        <div style="margin-top: 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+          <button class="dsh-btn dsh-btn--primary" :disabled="saving || saved" @click="saveResult">
+            {{ saving ? '保存中…' : saved ? '✅ 已保存' : '💾 保存对比记录' }}
+          </button>
+          <span v-if="saveError" style="color: var(--dsw-alias-state-error-primary); font-size: 0.82rem;">{{ saveError }}</span>
+        </div>
       </div>
     </section>
 
@@ -103,11 +109,11 @@
 import { computed, nextTick, ref } from 'vue'
 import { Chart, registerables } from 'chart.js'
 import { useApi } from '../composables/useApi'
-import { STEP_LABELS, type GenerateRequest, type ScriptPackage } from '../types'
+import { STEP_LABELS, type GenerateRequest, type ScriptPackage, type ComparisonReport } from '../types'
 
 Chart.register(...registerables)
 
-const { generateStream } = useApi()
+const { generateStream, saveComparison } = useApi()
 
 const running = ref(false)
 const error = ref('')
@@ -142,6 +148,15 @@ interface CompareResult {
 
 const result = ref<CompareResult | null>(null)
 
+const saving = ref(false)
+const saved = ref(false)
+const saveError = ref('')
+
+// 保存最近一次对比的原始数据，用于构造持久化报告
+let lastReq: GenerateRequest | null = null
+let lastPkgLLM: ScriptPackage | null = null
+let lastPkgCoop: ScriptPackage | null = null
+
 const diff = computed(() => {
   if (!result.value) return { logic: 0, issues: 0, clue: 0 }
   return {
@@ -167,6 +182,8 @@ function motiveRate(pkg: ScriptPackage): number {
 async function runCompare() {
   running.value = true
   error.value = ''
+  saved.value = false
+  saveError.value = ''
   phase.value = 'A'
   stepA.value = '准备中…'
   stepB.value = ''
@@ -202,6 +219,11 @@ async function runCompare() {
 
     phase.value = 'done'
 
+    // 保存原始数据，用于持久化报告
+    lastReq = base
+    lastPkgLLM = pkgLLM
+    lastPkgCoop = pkgCoop
+
     const issuesLLM = pkgLLM.logicIssues?.length ?? 0
     const issuesCoop = pkgCoop.logicIssues?.length ?? 0
 
@@ -226,6 +248,87 @@ async function runCompare() {
     error.value = err instanceof Error ? err.message : '对比测试出错'
   } finally {
     running.value = false
+  }
+}
+
+function issueCountByType(pkg: ScriptPackage, type: string): number {
+  return (pkg.logicIssues || []).filter((i) => i.type === type).length
+}
+
+function buildModeMetrics(pkg: ScriptPackage, elapsedMs: number) {
+  const issues = pkg.logicIssues || []
+  const issuesByType: Record<string, number> = {}
+  const issuesBySeverity: Record<string, number> = {}
+  for (const i of issues) {
+    issuesByType[i.type] = (issuesByType[i.type] || 0) + 1
+    issuesBySeverity[i.severity] = (issuesBySeverity[i.severity] || 0) + 1
+  }
+  return {
+    logicScore: pkg.meta.logicScore,
+    totalIssues: issues.length,
+    issuesByType,
+    issuesBySeverity,
+    generationRounds: pkg.meta.generationRounds,
+    difficultyLevel: pkg.meta.difficulty?.level ?? 'N/A',
+    difficultyStars: pkg.meta.difficulty?.stars ?? 0,
+    elapsedMs: Math.round(elapsedMs)
+  }
+}
+
+async function saveResult() {
+  if (!result.value || !lastReq || !lastPkgLLM || !lastPkgCoop) return
+  saving.value = true
+  saveError.value = ''
+  try {
+    const llmOnly = buildModeMetrics(lastPkgLLM, result.value.timeA * 1000)
+    const llmSmallCoop = buildModeMetrics(lastPkgCoop, result.value.timeB * 1000)
+
+    // 单场景报告：scenarios 数组里放一份，summary 也取这份场景的指标
+    const scenario: ComparisonReport['scenarios'][number] = {
+      scenarioName: '实时对比测试',
+      request: { ...lastReq, mode: 'LLM_ONLY' },
+      llmOnly,
+      llmSmallCoop,
+      delta: {
+        logicScoreDiff: llmSmallCoop.logicScore - llmOnly.logicScore,
+        issuesReduced: Math.max(0, llmOnly.totalIssues - llmSmallCoop.totalIssues),
+        timeOverheadPercent:
+          llmOnly.elapsedMs > 0
+            ? Math.round(((llmSmallCoop.elapsedMs - llmOnly.elapsedMs) / llmOnly.elapsedMs) * 100)
+            : 0
+      }
+    }
+
+    const report: ComparisonReport = {
+      id: `cmp-${Date.now()}`,
+      experimentName: 'LLM_ONLY vs LLM_SMALL_COOP 实时对比',
+      timestamp: new Date().toISOString(),
+      description: '通过 Web 界面实时运行的两种生成模式对比实验。',
+      request: { ...lastReq, mode: 'LLM_ONLY' },
+      llmOnly,
+      llmSmallCoop,
+      delta: scenario.delta,
+      scenarios: [scenario],
+      summary: {
+        avgLogicScoreLLMOnly: llmOnly.logicScore,
+        avgLogicScoreLLMSmallCoop: llmSmallCoop.logicScore,
+        avgIssuesLLMOnly: llmOnly.totalIssues,
+        avgIssuesLLMSmallCoop: llmSmallCoop.totalIssues,
+        avgTimeLLMOnlyMs: llmOnly.elapsedMs,
+        avgTimeLLMSmallCoopMs: llmSmallCoop.elapsedMs,
+        difficultyDistLLMOnly: { [llmOnly.difficultyLevel]: 1 },
+        difficultyDistLLMSmallCoop: { [llmSmallCoop.difficultyLevel]: 1 },
+        issueTypeDistLLMOnly: llmOnly.issuesByType,
+        issueTypeDistLLMSmallCoop: llmSmallCoop.issuesByType
+      }
+    }
+
+    await saveComparison(report)
+    saved.value = true
+  } catch (err) {
+    saveError.value = err instanceof Error ? err.message : '保存失败'
+  } finally {
+    saving.value = false
   }
 }
 

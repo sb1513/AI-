@@ -1,0 +1,103 @@
+{
+  "id" : "cmp-1797395907419",
+  "experimentName" : "LLM_ONLY vs LLM_SMALL_COOP 实时对比",
+  "timestamp" : [ 2026, 12, 16, 4, 38, 27, 419000000 ],
+  "description" : "通过 Web 界面实时运行的两种生成模式对比实验。",
+  "request" : {
+    "theme" : "民国豪门恩怨",
+    "playerCount" : 6,
+    "durationHours" : 3,
+    "era" : "民国",
+    "horrorLevel" : 3,
+    "extraRequirements" : "",
+    "mode" : "LLM_ONLY"
+  },
+  "llmOnly" : {
+    "logicScore" : 85.0,
+    "totalIssues" : 3,
+    "issuesByType" : {
+      "MOTIVE_INCONSISTENT" : 3
+    },
+    "issuesBySeverity" : {
+      "WARNING" : 3
+    },
+    "generationRounds" : 0,
+    "difficultyLevel" : "HARDCORE",
+    "difficultyStars" : 5,
+    "elapsedMs" : 148080
+  },
+  "llmSmallCoop" : {
+    "logicScore" : 100.0,
+    "totalIssues" : 0,
+    "issuesByType" : { },
+    "issuesBySeverity" : { },
+    "generationRounds" : 1,
+    "difficultyLevel" : "HARDCORE",
+    "difficultyStars" : 5,
+    "elapsedMs" : 200520
+  },
+  "delta" : {
+    "logicScoreDiff" : 15.0,
+    "issuesReduced" : 3,
+    "timeOverheadPercent" : 35
+  },
+  "scenarios" : [ {
+    "scenarioName" : "实时对比测试",
+    "request" : {
+      "theme" : "民国豪门恩怨",
+      "playerCount" : 6,
+      "durationHours" : 3,
+      "era" : "民国",
+      "horrorLevel" : 3,
+      "extraRequirements" : "",
+      "mode" : "LLM_ONLY"
+    },
+    "llmOnly" : {
+      "logicScore" : 85.0,
+      "totalIssues" : 3,
+      "issuesByType" : {
+        "MOTIVE_INCONSISTENT" : 3
+      },
+      "issuesBySeverity" : {
+        "WARNING" : 3
+      },
+      "generationRounds" : 0,
+      "difficultyLevel" : "HARDCORE",
+      "difficultyStars" : 5,
+      "elapsedMs" : 148080
+    },
+    "llmSmallCoop" : {
+      "logicScore" : 100.0,
+      "totalIssues" : 0,
+      "issuesByType" : { },
+      "issuesBySeverity" : { },
+      "generationRounds" : 1,
+      "difficultyLevel" : "HARDCORE",
+      "difficultyStars" : 5,
+      "elapsedMs" : 200520
+    },
+    "delta" : {
+      "logicScoreDiff" : 15.0,
+      "issuesReduced" : 3,
+      "timeOverheadPercent" : 35
+    }
+  } ],
+  "summary" : {
+    "avgLogicScoreLLMOnly" : 85.0,
+    "avgLogicScoreLLMSmallCoop" : 100.0,
+    "avgIssuesLLMOnly" : 3.0,
+    "avgIssuesLLMSmallCoop" : 0.0,
+    "avgTimeLLMOnlyMs" : 148080.0,
+    "avgTimeLLMSmallCoopMs" : 200520.0,
+    "difficultyDistLLMOnly" : {
+      "HARDCORE" : 1
+    },
+    "difficultyDistLLMSmallCoop" : {
+      "HARDCORE" : 1
+    },
+    "issueTypeDistLLMOnly" : {
+      "MOTIVE_INCONSISTENT" : 3
+    },
+    "issueTypeDistLLMSmallCoop" : { }
+  }
+}

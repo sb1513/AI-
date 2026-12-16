@@ -1,9 +1,12 @@
 package com.murder.designer.controller;
 
+import com.murder.designer.model.ComparisonReport;
 import com.murder.designer.model.GenerateRequest;
 import com.murder.designer.model.GenerationProgress;
 import com.murder.designer.model.Meta;
 import com.murder.designer.model.ScriptPackage;
+import com.murder.designer.service.ComparisonStorageService;
+import com.murder.designer.service.GenerationCancelledException;
 import com.murder.designer.service.OrchestratorService;
 import com.murder.designer.service.ScriptStorageService;
 import org.slf4j.Logger;
@@ -14,6 +17,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * REST 控制器：提供生成、持久化、导出接口（前端为 Vue3 单页应用）。
@@ -25,10 +29,16 @@ public class DesignerController {
     private static final Logger log = LoggerFactory.getLogger(DesignerController.class);
     private final OrchestratorService orchestrator;
     private final ScriptStorageService storage;
+    private final ComparisonStorageService comparisonStorage;
 
-    public DesignerController(OrchestratorService orchestrator, ScriptStorageService storage) {
+    /** 当前进行中的生成会话：其取消标志，供 /stop 端点置位。 */
+    private final AtomicBoolean currentCancelFlag = new AtomicBoolean(false);
+
+    public DesignerController(OrchestratorService orchestrator, ScriptStorageService storage,
+                              ComparisonStorageService comparisonStorage) {
         this.orchestrator = orchestrator;
         this.storage = storage;
+        this.comparisonStorage = comparisonStorage;
     }
 
     /** 列出所有已保存剧本 */
@@ -50,6 +60,7 @@ public class DesignerController {
     @PostMapping(value = "/generate/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter generateStream(@RequestBody GenerateRequest req) {
         SseEmitter emitter = new SseEmitter(0L);
+        currentCancelFlag.set(false);
         // 在独立线程中执行生成，让事件能实时推送到客户端
         Thread thread = new Thread(() -> {
             try {
@@ -62,7 +73,15 @@ public class DesignerController {
                     } catch (IOException e) {
                         emitter.completeWithError(e);
                     }
-                });
+                }, currentCancelFlag);
+                emitter.complete();
+            } catch (GenerationCancelledException e) {
+                log.info("用户终止了生成");
+                try {
+                    emitter.send(SseEmitter.event().name("progress")
+                        .data(GenerationProgress.progress("cancelled", "用户终止")));
+                } catch (IOException ignored) {
+                }
                 emitter.complete();
             } catch (Exception e) {
                 log.error("流式生成失败", e);
@@ -71,12 +90,20 @@ public class DesignerController {
                         .data(GenerationProgress.error(e.getMessage() == null ? "生成失败" : e.getMessage())));
                 } catch (IOException ignored) {
                 }
-                emitter.completeWithError(e);
+                emitter.complete();
             }
         }, "generate-stream");
         thread.setDaemon(true);
         thread.start();
         return emitter;
+    }
+
+    /** 停止当前进行中的流式生成。 */
+    @PostMapping("/generate/stop")
+    public boolean stopGeneration() {
+        boolean wasRunning = currentCancelFlag.compareAndSet(false, true);
+        log.info("收到停止请求，当前{}进行中的生成", wasRunning ? "有" : "无");
+        return wasRunning;
     }
 
     /** 按 ID 获取剧本 */
@@ -97,5 +124,31 @@ public class DesignerController {
     @DeleteMapping("/scripts/{id}")
     public boolean deleteScript(@PathVariable String id) {
         return storage.delete(id);
+    }
+
+    // ────────────────── 对比实验报告 ──────────────────
+
+    /** 列出所有已保存的对比报告 */
+    @GetMapping("/comparisons")
+    public List<ComparisonReport> listComparisons() {
+        return comparisonStorage.listAll();
+    }
+
+    /** 保存对比报告 */
+    @PostMapping("/comparisons")
+    public ComparisonReport saveComparison(@RequestBody ComparisonReport report) {
+        return comparisonStorage.save(report);
+    }
+
+    /** 按 ID 获取对比报告 */
+    @GetMapping("/comparisons/{id}")
+    public ComparisonReport getComparison(@PathVariable String id) {
+        return comparisonStorage.load(id).orElse(null);
+    }
+
+    /** 删除对比报告 */
+    @DeleteMapping("/comparisons/{id}")
+    public boolean deleteComparison(@PathVariable String id) {
+        return comparisonStorage.delete(id);
     }
 }

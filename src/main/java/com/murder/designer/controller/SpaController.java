@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 @Controller
 public class SpaController {
 
-    @GetMapping({"/", "/preview/{id}", "/compare"})
+    @GetMapping({"/", "/preview/{id}", "/compare", "/comparisons"})
     public String forwardToIndex() {
         return "forward:/index.html";
     }

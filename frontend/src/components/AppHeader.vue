@@ -15,6 +15,9 @@
         <router-link to="/history" class="dsh-header__link" active-class="dsh-header__link--active" exact-active-class="dsh-header__link--active">
           历史剧本
         </router-link>
+        <router-link to="/comparisons" class="dsh-header__link" active-class="dsh-header__link--active" exact-active-class="dsh-header__link--active">
+          对比记录
+        </router-link>
       </nav>
     </div>
   </header>

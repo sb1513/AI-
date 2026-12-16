@@ -38,6 +38,9 @@ const state = reactive({
   finalPkg: null as ScriptPackage | null
 })
 
+/** 用于跨路由持有 AbortController 引用 */
+let controller: AbortController | null = null
+
 function resetSteps() {
   state.steps = STEP_ORDER.map((s) => ({
     step: s,
@@ -79,19 +82,42 @@ async function startGeneration(req: GenerateRequest, onDone?: (pkg: ScriptPackag
   state.finalPkg = null
   resetSteps()
 
+  controller = new AbortController()
+  const activeController = controller
+
   try {
     const { generateStream } = useApi()
-    const pkg = await generateStream({ ...req }, applyProgress)
+    const pkg = await generateStream({ ...req }, applyProgress, activeController.signal)
     state.progress = 100
     state.steps.forEach((s) => (s.done = true))
     state.finalPkg = pkg
     onDone?.(pkg)
     return pkg
   } catch (err) {
+    // 用户主动停止时不视为错误
+    if (activeController.signal.aborted) {
+      state.progressText = '已停止'
+      return null
+    }
     state.error = err instanceof Error ? err.message : '生成出错'
     return null
   } finally {
+    if (controller === activeController) controller = null
     state.running = false
+  }
+}
+
+/**
+ * 停止当前进行中的生成。
+ * 前端先 abort 本地 SSE 连接，再通知后端中断生成线程。
+ */
+async function stopGeneration(): Promise<void> {
+  if (!state.running || !controller) return
+  controller.abort()
+  try {
+    await useApi().stopGeneration()
+  } catch {
+    // 后端停止失败不影响本地已中止的状态
   }
 }
 
@@ -104,6 +130,7 @@ export function useGenerationStore() {
   return {
     state: readonly(state),
     startGeneration,
+    stopGeneration,
     clearError
   }
 }

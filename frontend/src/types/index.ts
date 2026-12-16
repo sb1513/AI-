@@ -15,7 +15,7 @@ export interface GenerateRequest {
 // ============== 进度事件（SSE） ==============
 
 export interface GenerationProgress {
-  type: 'progress' | 'done' | 'error'
+  type: 'progress' | 'done' | 'error' | 'cancelled'
   step: string
   message: string
   pkg: ScriptPackage | null
@@ -155,6 +155,59 @@ export interface ScriptPackage {
   hostManual: HostManual
   endings: Ending[]
   logicIssues: LogicIssue[]
+}
+
+// ============== 对比实验报告 ==============
+
+export interface ComparisonModeMetrics {
+  logicScore: number
+  totalIssues: number
+  issuesByType: Record<string, number>
+  issuesBySeverity: Record<string, number>
+  generationRounds: number
+  difficultyLevel: string
+  difficultyStars: number
+  elapsedMs: number
+}
+
+export interface ComparisonScenarioDelta {
+  logicScoreDiff: number
+  issuesReduced: number
+  timeOverheadPercent: number
+}
+
+export interface ComparisonScenarioResult {
+  scenarioName: string
+  request: GenerateRequest
+  llmOnly: ComparisonModeMetrics
+  llmSmallCoop: ComparisonModeMetrics
+  delta: ComparisonScenarioDelta
+}
+
+export interface ComparisonExperimentSummary {
+  avgLogicScoreLLMOnly: number
+  avgLogicScoreLLMSmallCoop: number
+  avgIssuesLLMOnly: number
+  avgIssuesLLMSmallCoop: number
+  avgTimeLLMOnlyMs: number
+  avgTimeLLMSmallCoopMs: number
+  difficultyDistLLMOnly: Record<string, number>
+  difficultyDistLLMSmallCoop: Record<string, number>
+  issueTypeDistLLMOnly: Record<string, number>
+  issueTypeDistLLMSmallCoop: Record<string, number>
+}
+
+export interface ComparisonReport {
+  id: string
+  experimentName: string
+  timestamp: string
+  description: string
+  request: GenerateRequest
+  llmOnly: ComparisonModeMetrics
+  llmSmallCoop: ComparisonModeMetrics
+  delta: ComparisonScenarioDelta
+  scenarios: ComparisonScenarioResult[]
+  summary: ComparisonExperimentSummary
 }
 
 // ============== 中文映射 ==============

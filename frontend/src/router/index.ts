@@ -23,6 +23,11 @@ const router = createRouter({
       path: '/history',
       name: 'history',
       component: () => import('../views/HistoryView.vue')
+    },
+    {
+      path: '/comparisons',
+      name: 'comparisons',
+      component: () => import('../views/ComparisonHistoryView.vue')
     }
   ]
 })
