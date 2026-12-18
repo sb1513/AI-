@@ -11,12 +11,15 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
-import java.util.stream.Collectors;
 
 /**
  * 编排服务：协调大模型（DeepSeek）生成与小模型（逻辑检测+评分）协同工作。
  * <p>
- * 流程：
+ * 本类专注于生成流程编排。编辑操作（增删改模块、AI定向修改）已拆分至 {@link ScriptEditService}，
+ * 评分与逻辑检测已拆分至 {@link ScoringService}。
+ * </p>
+ * <p>
+ * 生成流程：
  * 1. 大模型依次生成：角色 → 真相 → 时间线 → 线索卡 → 个人剧本 → 结局 → 主持人手册
  * 2. 协同模式下，小模型检测 → 若发现 CRITICAL 问题 → 回传大模型针对性修复 → 再检测（最多 3 轮）
  * 3. 保留每次修复的最佳版本，修复后反而变差则回退
@@ -30,9 +33,6 @@ public class OrchestratorService {
     private static final Logger log = LoggerFactory.getLogger(OrchestratorService.class);
     private static final int MAX_REPAIR_ROUNDS = 3;
 
-    /** 仅 CRITICAL 级问题触发修复；WARNING 至少积累到此阈值才触发 */
-    private static final int MIN_WARNING_THRESHOLD = 3;
-
     private final CharacterGenerator characterGen;
     private final TruthGenerator truthGen;
     private final TimelineGenerator timelineGen;
@@ -41,14 +41,7 @@ public class OrchestratorService {
     private final EndingGenerator endingGen;
     private final HostManualGenerator hostManualGen;
     private final GeneratorSupport support;
-
-    // 小模型检测器
-    private final TimelineConflictChecker timelineChecker;
-    private final MotiveConsistencyChecker motiveChecker;
-    private final ClueChainChecker clueChainChecker;
-    private final RedundancyChecker redundancyChecker;
-    private final RelationChecker relationChecker;
-    private final DifficultyScorer difficultyScorer;
+    private final ScoringService scoring;
 
     public OrchestratorService(
         CharacterGenerator characterGen,
@@ -59,12 +52,7 @@ public class OrchestratorService {
         EndingGenerator endingGen,
         HostManualGenerator hostManualGen,
         GeneratorSupport support,
-        TimelineConflictChecker timelineChecker,
-        MotiveConsistencyChecker motiveChecker,
-        ClueChainChecker clueChainChecker,
-        RedundancyChecker redundancyChecker,
-        RelationChecker relationChecker,
-        DifficultyScorer difficultyScorer
+        ScoringService scoring
     ) {
         this.characterGen = characterGen;
         this.truthGen = truthGen;
@@ -74,12 +62,7 @@ public class OrchestratorService {
         this.endingGen = endingGen;
         this.hostManualGen = hostManualGen;
         this.support = support;
-        this.timelineChecker = timelineChecker;
-        this.motiveChecker = motiveChecker;
-        this.clueChainChecker = clueChainChecker;
-        this.redundancyChecker = redundancyChecker;
-        this.relationChecker = relationChecker;
-        this.difficultyScorer = difficultyScorer;
+        this.scoring = scoring;
     }
 
     /**
@@ -94,10 +77,6 @@ public class OrchestratorService {
 
     /**
      * 执行完整的剧本生成流程，并通过 Consumer 实时反馈进度。
-     *
-     * @param req      用户需求
-     * @param progress 进度回调（可为 null）
-     * @return 完整剧本包
      */
     public ScriptPackage generate(GenerateRequest req, Consumer<GenerationProgress> progress) {
         return generate(req, progress, null);
@@ -116,45 +95,58 @@ public class OrchestratorService {
         int rounds = 0;
         List<LogicIssue> allIssues = new ArrayList<>();
 
+        // 声明在 try 外，使中途失败时仍可访问已完成的部分
+        List<GameCharacter> characters = null;
+        String charSummary = null;
+        String truth = null;
+        List<TimelineEvent> timeline = null;
+        String tlSummary = null;
+        List<ClueCard> clues = null;
+        Map<String, CharacterScript> scripts = null;
+        List<Ending> endings = null;
+        HostManual hostManual = null;
+
         log.info("========== 开始生成剧本 ==========");
         log.info("题材：{}，人数：{}，时代：{}，模式：{}", req.theme(), req.playerCount(), req.era(), mode);
         if (progress != null) progress.accept(GenerationProgress.progress("start", "开始生成剧本，模式：" + mode));
 
+      try {
+
         // ──── Step 1: 生成角色 ────
         if (progress != null) progress.accept(GenerationProgress.progress("characters", "正在生成角色设定…"));
-        List<GameCharacter> characters = characterGen.generate(req);
-        String charSummary = support.summarize(characters);
+        characters = characterGen.generate(req);
+        charSummary = support.summarize(characters);
         checkCancelled(cancelFlag);
 
         // ──── Step 2: 生成真相 ────
         if (progress != null) progress.accept(GenerationProgress.progress("truth", "正在生成案件真相…"));
-        String truth = truthGen.generate(req, charSummary);
+        truth = truthGen.generate(req, charSummary);
         checkCancelled(cancelFlag);
 
         // ──── Step 3: 生成时间线 ────
         if (progress != null) progress.accept(GenerationProgress.progress("timeline", "正在生成案件时间线…"));
-        List<TimelineEvent> timeline = timelineGen.generate(req, charSummary, truth);
+        timeline = timelineGen.generate(req, charSummary, truth);
         checkCancelled(cancelFlag);
 
         // ──── Step 4: 生成线索卡 ────
-        String tlSummary = support.summarize(timeline);
+        tlSummary = support.summarize(timeline);
         if (progress != null) progress.accept(GenerationProgress.progress("clues", "正在生成线索卡…"));
-        List<ClueCard> clues = clueGen.generate(req, charSummary, tlSummary, truth);
+        clues = clueGen.generate(req, charSummary, tlSummary, truth);
         checkCancelled(cancelFlag);
 
         // ──── Step 5: 生成个人剧本 ────
         if (progress != null) progress.accept(GenerationProgress.progress("scripts", "正在生成角色个人剧本…"));
-        Map<String, CharacterScript> scripts = scriptGen.generate(req, charSummary, tlSummary, truth);
+        scripts = scriptGen.generate(req, charSummary, tlSummary, truth);
         checkCancelled(cancelFlag);
 
         // ──── Step 6: 生成结局 ────
         if (progress != null) progress.accept(GenerationProgress.progress("endings", "正在生成结局分支…"));
-        List<Ending> endings = endingGen.generate(req, truth);
+        endings = endingGen.generate(req, truth);
         checkCancelled(cancelFlag);
 
         // ──── Step 7: 生成主持人手册 ────
         if (progress != null) progress.accept(GenerationProgress.progress("manual", "正在生成主持人手册…"));
-        HostManual hostManual = hostManualGen.generate(req, tlSummary, truth);
+        hostManual = hostManualGen.generate(req, tlSummary, truth);
         checkCancelled(cancelFlag);
 
         // ──── Step 8: 小模型检测 + 智能修复循环（协同模式）───
@@ -162,7 +154,7 @@ public class OrchestratorService {
         checkCancelled(cancelFlag);
         if (mode == GenerationMode.LLM_SMALL_COOP) {
             rounds = 1;
-            allIssues = runSmallModelCheck(characters, timeline, clues, truth);
+            allIssues = scoring.runSmallModelCheck(characters, timeline, clues, truth);
 
             // ── 质量跟踪：始终记住最佳版本 ──
             List<GameCharacter> bestCharacters = copyCharacters(characters);
@@ -171,14 +163,15 @@ public class OrchestratorService {
             List<TimelineEvent> bestTimeline = copyTimeline(timeline);
             String bestTlSummary = tlSummary;
             List<ClueCard> bestClues = copyClues(clues);
-            List<LogicIssue> bestIssues = filterActionable(allIssues);
-            int bestScore = scoreIssues(bestIssues);
+            List<LogicIssue> bestIssues = scoring.filterActionable(allIssues);
+            int bestScore = scoring.scoreIssues(bestIssues);
 
             int repairRound = 0;
-            while (hasActionableIssues(allIssues) && repairRound < MAX_REPAIR_ROUNDS) {
+            while (scoring.hasActionableIssues(allIssues) && repairRound < MAX_REPAIR_ROUNDS) {
                 checkCancelled(cancelFlag);
                 repairRound++;
-                Set<IssueType> actionableTypes = getActionableTypes(allIssues);
+
+                Set<IssueType> actionableTypes = scoring.getActionableTypes(allIssues);
                 log.info("修复轮次 {}/{}，可修复问题类型：{}", repairRound, MAX_REPAIR_ROUNDS, actionableTypes);
                 rounds++;
 
@@ -200,11 +193,11 @@ public class OrchestratorService {
                 }
 
                 // ── 使用 repair() 方法（带当前数据 + 问题清单）进行针对性修复 ──
-                List<LogicIssue> charIssues = filterByType(allIssues,
+                List<LogicIssue> charIssues = scoring.filterByType(allIssues,
                     IssueType.MOTIVE_INCONSISTENT, IssueType.RELATION_INCOMPLETE);
-                List<LogicIssue> timelineIssues = filterByType(allIssues,
+                List<LogicIssue> timelineIssues = scoring.filterByType(allIssues,
                     IssueType.TIMELINE_CONFLICT, IssueType.MOTIVE_INCONSISTENT);
-                List<LogicIssue> clueIssues = filterByType(allIssues,
+                List<LogicIssue> clueIssues = scoring.filterByType(allIssues,
                     IssueType.ORPHAN_CLUE, IssueType.REDUNDANT_CLUE);
 
                 if (needRegenChars) {
@@ -217,7 +210,7 @@ public class OrchestratorService {
                 if (needRegenTimeline) {
                     checkCancelled(cancelFlag);
                     timeline = timelineGen.repair(req, charSummary, truth, timeline,
-                        mergeIssues(timelineIssues, charIssues));
+                        scoring.mergeIssues(timelineIssues, charIssues));
                 }
 
                 if (needRegenClues) {
@@ -227,12 +220,12 @@ public class OrchestratorService {
                 }
 
                 // 重新检测
-                allIssues = runSmallModelCheck(characters, timeline, clues, truth);
+                allIssues = scoring.runSmallModelCheck(characters, timeline, clues, truth);
                 String recheckTlSummary = support.summarize(timeline);
 
                 // ── 质量比较：保留最佳版本 ──
-                List<LogicIssue> actionableNow = filterActionable(allIssues);
-                int currentScore = scoreIssues(actionableNow);
+                List<LogicIssue> actionableNow = scoring.filterActionable(allIssues);
+                int currentScore = scoring.scoreIssues(actionableNow);
                 if (currentScore > bestScore) {
                     log.info("修复成功，问题评分从 {} 提升到 {}，更新最佳版本", bestScore, currentScore);
                     bestCharacters = copyCharacters(characters);
@@ -282,7 +275,7 @@ public class OrchestratorService {
             }
         } else {
             // 纯大模型模式：也运行检测，但仅记录不修复
-            allIssues = runSmallModelCheck(characters, timeline, clues, truth);
+            allIssues = scoring.runSmallModelCheck(characters, timeline, clues, truth);
         }
 
         // ──── Step 9: 识别受害者与凶手 ────
@@ -305,11 +298,8 @@ public class OrchestratorService {
 
         // ──── Step 11: 难度评分 ────
         if (progress != null) progress.accept(GenerationProgress.progress("score", "正在进行难度评分…"));
-        DifficultyReport difficulty = difficultyScorer.score(rawPkg);
-        int critical = (int) allIssues.stream().filter(i -> i.severity() == Severity.CRITICAL).count();
-        int warnCount = (int) allIssues.stream().filter(i -> i.severity() == Severity.WARNING).count();
-        double logicScore = allIssues.isEmpty() ? 100.0
-            : Math.max(0, 100 - critical * 20 - warnCount * 5);
+        DifficultyReport difficulty = scoring.scoreDifficulty(rawPkg, req.targetDifficulty());
+        double logicScore = scoring.computeLogicScore(allIssues);
 
         Meta finalMeta = new Meta(scriptId, rawPkg.meta().title(), req.theme(), req.era(),
             req.playerCount(), req.durationHours(), req.horrorLevel(),
@@ -322,80 +312,55 @@ public class OrchestratorService {
             scripts, hostManual, endings, allIssues);
         if (progress != null) progress.accept(GenerationProgress.done(finalPkg));
         return finalPkg;
+
+      } catch (GenerationCancelledException e) {
+        throw e; // 用户取消，不保存草稿
+      } catch (Exception e) {
+        // 中途失败：尝试保存已完成的模块作为草稿
+        log.error("生成中途失败，尝试保存草稿", e);
+        ScriptPackage draft = buildDraftPackage(req, characters, timeline, truth, clues,
+            scripts, hostManual, endings, mode, progress);
+        throw new GenerationException("生成中途失败: " + e.getMessage(), draft, e);
+      }
     }
 
     /**
-     * 运行所有小模型检测器，返回合并后的问题列表。
+     * 用已完成的模块构建一个部分剧本包（草稿）。
+     * 未完成的模块用空值/默认值填充，meta 标记 logicScore = 0 表示不完整。
      */
-    private List<LogicIssue> runSmallModelCheck(List<GameCharacter> characters, List<TimelineEvent> timeline,
-                                                  List<ClueCard> clues, String truth) {
-        List<LogicIssue> issues = new ArrayList<>();
-        issues.addAll(timelineChecker.check(timeline));
-        issues.addAll(motiveChecker.check(characters, timeline, truth));
-        issues.addAll(clueChainChecker.check(characters, clues, timeline, truth));
-        issues.addAll(redundancyChecker.check(clues));
-        issues.addAll(relationChecker.check(characters));
-        return issues;
-    }
+    private ScriptPackage buildDraftPackage(GenerateRequest req,
+                                              List<GameCharacter> characters, List<TimelineEvent> timeline,
+                                              String truth, List<ClueCard> clues,
+                                              Map<String, CharacterScript> scripts,
+                                              HostManual hostManual, List<Ending> endings,
+                                              GenerationMode mode, Consumer<GenerationProgress> progress) {
+        if (characters == null) characters = List.of();
+        if (timeline == null) timeline = List.of();
+        if (clues == null) clues = List.of();
+        if (scripts == null) scripts = Map.of();
+        if (endings == null) endings = List.of();
+        if (truth == null) truth = "（生成未完成）";
+        if (hostManual == null) hostManual = new HostManual(List.of(), List.of(), List.of(), "（生成未完成）");
 
-    // ───────────────── 修复触发判断 ─────────────────
+        GameCharacter victim = characters.stream()
+            .filter(c -> c.roleType() == RoleType.VICTIM)
+            .findFirst().orElse(null);
+        GameCharacter murderer = characters.stream()
+            .filter(c -> c.roleType() == RoleType.MURDERER)
+            .findFirst().orElse(null);
 
-    /**
-     * 是否有需要触发修复的问题：CRITICAL 必定触发；WARNING 至少积累 MIN_WARNING_THRESHOLD 条才触发。
-     * INFO 级别从不触发。
-     */
-    private boolean hasActionableIssues(List<LogicIssue> allIssues) {
-        long critical = allIssues.stream().filter(i -> i.severity() == Severity.CRITICAL).count();
-        long warning = allIssues.stream().filter(i -> i.severity() == Severity.WARNING).count();
-        return critical > 0 || warning >= MIN_WARNING_THRESHOLD;
-    }
+        String scriptId = UUID.randomUUID().toString().substring(0, 8);
+        Meta draftMeta = new Meta(scriptId, req.theme() + "之谜（草稿）", req.theme(), req.era(),
+            req.playerCount(), req.durationHours(), req.horrorLevel(),
+            null, LocalDateTime.now(), mode, 0, 0);
 
-    /** 过滤出可触发修复的问题（排除 INFO，并应用 WARNING 阈值规则） */
-    private List<LogicIssue> filterActionable(List<LogicIssue> allIssues) {
-        long critical = allIssues.stream().filter(i -> i.severity() == Severity.CRITICAL).count();
-        long warning = allIssues.stream().filter(i -> i.severity() == Severity.WARNING).count();
-        List<LogicIssue> actionable = allIssues.stream()
-            .filter(i -> i.severity() == Severity.CRITICAL)
-            .collect(Collectors.toList());
-        if (critical > 0 || warning >= MIN_WARNING_THRESHOLD) {
-            allIssues.stream().filter(i -> i.severity() == Severity.WARNING).forEach(actionable::add);
+        ScriptPackage draft = new ScriptPackage(draftMeta, characters, victim, murderer, timeline, truth,
+            clues, scripts, hostManual, endings, List.of());
+
+        if (progress != null) {
+            progress.accept(GenerationProgress.progress("draft", "生成中途失败，已保存草稿（含已完成的模块）"));
         }
-        return actionable;
-    }
-
-    /** 从可触发修复的问题中提取类型集合 */
-    private Set<IssueType> getActionableTypes(List<LogicIssue> allIssues) {
-        return filterActionable(allIssues).stream()
-            .map(LogicIssue::type)
-            .collect(Collectors.toSet());
-    }
-
-    /** 过滤出指定类型的问题 */
-    private List<LogicIssue> filterByType(List<LogicIssue> all, IssueType... types) {
-        Set<IssueType> typeSet = Set.of(types);
-        return all.stream().filter(i -> typeSet.contains(i.type())).collect(Collectors.toList());
-    }
-
-    private List<LogicIssue> mergeIssues(List<LogicIssue> a, List<LogicIssue> b) {
-        List<LogicIssue> merged = new ArrayList<>(a);
-        merged.addAll(b);
-        return merged;
-    }
-
-    /**
-     * 对问题列表打分：CRITICAL = -20, WARNING = -5, INFO = -1。
-     * 分数越高越好（0 = 没有问题）。
-     */
-    private int scoreIssues(List<LogicIssue> issues) {
-        int score = 0;
-        for (LogicIssue i : issues) {
-            switch (i.severity()) {
-                case CRITICAL -> score -= 20;
-                case WARNING -> score -= 5;
-                case INFO -> score -= 1;
-            }
-        }
-        return score;
+        return draft;
     }
 
     // ───────────────── 深拷贝工具（避免引用污染） ─────────────────

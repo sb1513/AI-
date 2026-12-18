@@ -228,9 +228,55 @@ public class DeepSeekClient {
 
     /**
      * 修复被 max_tokens 截断的 JSON：补全未闭合的字符串、数组、对象。
-     * 启发式规则足以应对 90% 以上的截断场景。
+     * <p>
+     * 多阶段修复策略：
+     * 1. 扫描括号/字符串状态
+     * 2. 若截断在字符串中间，先闭合字符串
+     * 3. 闭合后检查是否产生了悬空键（如 `"key":` 或 `"key":,`），尝试移除不完整的尾元素
+     * 4. 逐层补全未闭合的 ] 和 }
+     * 5. 最终用 Jackson 验证，若仍失败则尝试截断到最后一个完整元素
+     * </p>
      */
     private String repairTruncatedJson(String s) {
+        // 第一轮：基本修复（闭合字符串 + 补全括号）
+        String repaired = repairTruncatedJsonBasic(s);
+
+        // 验证第一轮修复结果
+        try {
+            objectMapper.readTree(repaired);
+            return repaired;
+        } catch (JsonProcessingException ignored) {
+            // 继续尝试更激进的修复
+        }
+
+        // 第二轮：处理悬空键和不完整尾元素
+        String repaired2 = repairDanglingElements(repaired);
+        try {
+            objectMapper.readTree(repaired2);
+            return repaired2;
+        } catch (JsonProcessingException ignored) {
+            // 继续尝试
+        }
+
+        // 第三轮：截断到最后一个完整的闭合括号
+        String repaired3 = truncateToLastCompleteElement(s);
+        if (repaired3 != null && !repaired3.equals(repaired2)) {
+            try {
+                objectMapper.readTree(repaired3);
+                return repaired3;
+            } catch (JsonProcessingException ignored) {
+                // 放弃，返回第一轮结果
+            }
+        }
+
+        log.warn("JSON 修复最终未能通过验证，返回最佳尝试结果");
+        return repaired;
+    }
+
+    /**
+     * 基本修复：闭合未完字符串 + 补全括号深度。
+     */
+    private String repairTruncatedJsonBasic(String s) {
         StringBuilder sb = new StringBuilder(s);
         boolean inString = false;
         boolean escaped = false;
@@ -272,6 +318,41 @@ public class DeepSeekClient {
             braceDepth--;
         }
         return sb.toString();
+    }
+
+    /**
+     * 修复悬空元素：移除对象中不完整的尾键值对（如 `"key":` 或 `"key":,` 或 `"key":` 后跟 `}`）。
+     */
+    private String repairDanglingElements(String s) {
+        String result = s;
+        // 移除末尾的 `"key":` 后跟 } 或 ] 的悬空键
+        // 模式 1: ,"key":}  →  }
+        result = result.replaceAll(",\\s*\"[^\"]*\"\\s*:\\s*\\}", "}");
+        // 模式 2: ,"key":]  →  ]
+        result = result.replaceAll(",\\s*\"[^\"]*\"\\s*:\\s*\\]", "]");
+        // 模式 3: "key":,  →  "key":null,
+        result = result.replaceAll(":\\s*,", ":null,");
+        // 模式 4: "key":}  (无逗号前缀) → }
+        result = result.replaceAll("\"[^\"]*\"\\s*:\\s*\\}", "}");
+        // 模式 5: "key":]  (无逗号前缀) → ]
+        result = result.replaceAll("\"[^\"]*\"\\s*:\\s*\\]", "]");
+        // 模式 6: 末尾的悬空逗号后跟闭合括号 → 移除逗号
+        result = result.replaceAll(",\\s*\\}", "}");
+        result = result.replaceAll(",\\s*\\]", "]");
+        return result;
+    }
+
+    /**
+     * 截断到最后一个看起来完整的元素位置（最后一个 } 或 ] 后面的位置），
+     * 然后补全剩余的括号深度。
+     */
+    private String truncateToLastCompleteElement(String s) {
+        // 找到最后一个 } 或 ] 的位置
+        int lastClose = Math.max(s.lastIndexOf('}'), s.lastIndexOf(']'));
+        if (lastClose <= 0) return null;
+        String truncated = s.substring(0, lastClose + 1);
+        // 补全剩余深度
+        return repairTruncatedJsonBasic(truncated);
     }
 
     private void sleep(long ms) {

@@ -1,0 +1,31 @@
+{
+  "meta" : {
+    "scriptId" : "b1d18e69",
+    "title" : "春楼连环杀人案之谜（草稿）",
+    "theme" : "春楼连环杀人案",
+    "era" : "日本江户时代",
+    "playerCount" : 7,
+    "durationHours" : 2,
+    "horrorLevel" : 5,
+    "difficulty" : null,
+    "generatedAt" : [ 2026, 12, 18, 16, 9, 42, 302390000 ],
+    "mode" : "LLM_ONLY",
+    "logicScore" : 0.0,
+    "generationRounds" : 0
+  },
+  "characters" : [ ],
+  "victim" : null,
+  "murderer" : null,
+  "timeline" : [ ],
+  "truth" : "（生成未完成）",
+  "clueCards" : [ ],
+  "characterScripts" : { },
+  "hostManual" : {
+    "gameFlow" : [ ],
+    "keyMoments" : [ ],
+    "backupHints" : [ ],
+    "votingGuide" : "（生成未完成）"
+  },
+  "endings" : [ ],
+  "logicIssues" : [ ]
+}

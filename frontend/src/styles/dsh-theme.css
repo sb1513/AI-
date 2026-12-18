@@ -155,6 +155,28 @@ a {
   background-color: var(--dsw-alias-bg-layer-2);
 }
 
+.dsh-btn--secondary {
+  background-color: var(--dsw-alias-bg-layer-2);
+  border-color: var(--dsw-alias-border-l3);
+  color: var(--dsw-text-primary);
+}
+
+.dsh-btn--secondary:hover:not(:disabled) {
+  background-color: var(--dsw-alias-bg-layer-3);
+  border-color: var(--dsw-alias-border-l4);
+}
+
+.dsh-btn--danger {
+  background-color: transparent;
+  border-color: var(--dsw-alias-state-error-primary, #e74c3c);
+  color: var(--dsw-alias-state-error-primary, #e74c3c);
+}
+
+.dsh-btn--danger:hover:not(:disabled) {
+  background-color: var(--dsw-alias-state-error-primary, #e74c3c);
+  color: #fff;
+}
+
 /* ============================================================
    表单控件
    ============================================================ */
@@ -303,4 +325,184 @@ a {
 
 ::-webkit-scrollbar-track {
   background: transparent;
+}
+
+/* ============================================================
+   编辑模式共享样式 —— 暗色主题
+   ============================================================ */
+
+/* 区块标题栏（标题 + 操作按钮） */
+.dsh-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.dsh-section-header .dsh-section-title {
+  margin: 0;
+}
+
+.dsh-section-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+/* 编辑模式按钮 */
+.dsh-btn-edit {
+  padding: 4px 14px;
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-sm);
+  cursor: pointer;
+  font-size: 0.82rem;
+  background: transparent;
+  color: var(--dsw-alias-state-business-primary);
+  transition: all 0.15s ease;
+  font-family: var(--dsw-font-sans);
+}
+.dsh-btn-edit:hover {
+  background: var(--dsw-alias-bg-layer-2);
+  border-color: var(--dsw-alias-border-l4);
+}
+
+.dsh-btn-save {
+  padding: 4px 14px;
+  border: none;
+  border-radius: var(--dsw-radius-sm);
+  cursor: pointer;
+  font-size: 0.82rem;
+  background: var(--dsw-alias-state-success-primary);
+  color: #fff;
+  font-family: var(--dsw-font-sans);
+}
+.dsh-btn-save:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.dsh-btn-cancel {
+  padding: 4px 14px;
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-sm);
+  cursor: pointer;
+  font-size: 0.82rem;
+  background: transparent;
+  color: var(--dsw-text-secondary);
+  font-family: var(--dsw-font-sans);
+}
+.dsh-btn-cancel:hover {
+  border-color: var(--dsw-alias-state-error-primary);
+  color: var(--dsw-alias-state-error-primary);
+}
+.dsh-btn-cancel:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* 小型添加/删除按钮 */
+.dsh-btn-add-sm {
+  background: var(--dsw-alias-bg-layer-3);
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-xs);
+  cursor: pointer;
+  padding: 3px 10px;
+  font-size: 0.78rem;
+  color: var(--dsw-alias-state-success-primary);
+  font-family: var(--dsw-font-sans);
+  transition: all 0.15s;
+}
+.dsh-btn-add-sm:hover {
+  background: var(--dsw-alias-bg-overlay);
+}
+
+.dsh-btn-del-sm {
+  background: rgba(242, 90, 90, 0.12);
+  border: 1px solid rgba(242, 90, 90, 0.3);
+  border-radius: var(--dsw-radius-xs);
+  cursor: pointer;
+  padding: 2px 8px;
+  font-size: 0.75rem;
+  color: var(--dsw-alias-state-error-primary);
+  font-family: var(--dsw-font-sans);
+  flex-shrink: 0;
+  transition: all 0.15s;
+}
+.dsh-btn-del-sm:hover {
+  background: rgba(242, 90, 90, 0.2);
+}
+
+/* 编辑行（标签 + 输入框水平排列） */
+.dsh-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.dsh-edit-label {
+  font-size: 0.8rem;
+  color: var(--dsw-text-secondary);
+  white-space: nowrap;
+  min-width: 64px;
+  flex-shrink: 0;
+}
+
+/* 编辑输入框 —— 暗色主题 */
+.dsh-edit-input,
+.dsh-edit-textarea,
+.dsh-edit-select {
+  padding: 6px 10px;
+  font-size: 0.85rem;
+  color: var(--dsw-text-primary);
+  background-color: var(--dsw-alias-bg-base);
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-xs);
+  font-family: var(--dsw-font-sans);
+  outline: none;
+  transition: border-color 0.15s ease;
+  box-sizing: border-box;
+}
+
+.dsh-edit-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.dsh-edit-textarea {
+  width: 100%;
+  resize: vertical;
+  line-height: 1.6;
+}
+
+.dsh-edit-input:focus,
+.dsh-edit-textarea:focus,
+.dsh-edit-select:focus {
+  border-color: var(--dsw-alias-state-business-primary);
+}
+
+.dsh-edit-input::placeholder,
+.dsh-edit-textarea::placeholder {
+  color: var(--dsw-text-tertiary);
+}
+
+/* 带标签的编辑字段组 */
+.dsh-edit-field {
+  margin-bottom: 8px;
+}
+
+.dsh-edit-field > label {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--dsw-text-secondary);
+  margin-bottom: 4px;
+  font-weight: 500;
+}
+
+/* 列表编辑行（可增删的多行输入） */
+.dsh-edit-list-row {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 4px;
+  align-items: center;
 }

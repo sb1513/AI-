@@ -222,16 +222,7 @@ onMounted(loadReports)
   font-size: 0.85rem;
 }
 
-.dsh-btn--danger {
-  background: transparent;
-  color: var(--dsw-alias-state-error-primary, #c0392b);
-  border: 1px solid var(--dsw-alias-state-error-primary, #c0392b);
-}
 
-.dsh-btn--ghost {
-  background: transparent;
-  border: 1px solid var(--dsw-border, rgba(0, 0, 0, 0.15));
-}
 
 .detail-card {
   max-width: 900px;

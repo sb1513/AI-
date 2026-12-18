@@ -11,8 +11,51 @@
         ①逻辑一致性评分 ②生成时间 ③问题数量 ④线索闭环率 ⑤动机一致率 ⑥难度合理性。
         通过小模型检测，协同模式能显著提升逻辑一致性。
       </p>
-      <div style="margin-top: 16px;">
-        <button class="dsh-btn dsh-btn--primary" :disabled="running" @click="runCompare">
+    </section>
+
+    <!-- 自定义选题 -->
+    <section class="dsh-card form-card">
+      <h5>测试选题</h5>
+      <div class="form-grid">
+        <div class="form-field">
+          <label class="dsh-label" for="c-theme">题材主题</label>
+          <input id="c-theme" v-model="form.theme" class="dsh-input" type="text" required />
+        </div>
+        <div class="form-field">
+          <label class="dsh-label" for="c-era">时代背景</label>
+          <input id="c-era" v-model="form.era" class="dsh-input" type="text" required />
+        </div>
+        <div class="form-field">
+          <label class="dsh-label" for="c-playerCount">玩家人数</label>
+          <input id="c-playerCount" v-model.number="form.playerCount" class="dsh-input" type="number" min="2" max="12" required />
+        </div>
+        <div class="form-field">
+          <label class="dsh-label" for="c-durationHours">游戏时长（小时）</label>
+          <input id="c-durationHours" v-model.number="form.durationHours" class="dsh-input" type="number" min="1" max="8" required />
+        </div>
+        <div class="form-field">
+          <label class="dsh-label" for="c-horrorLevel">恐怖程度（0-5）</label>
+          <input id="c-horrorLevel" v-model.number="form.horrorLevel" class="dsh-input" type="number" min="0" max="5" required />
+        </div>
+        <div class="form-field">
+          <label class="dsh-label" for="c-targetDifficulty">目标难度（可选）</label>
+          <select id="c-targetDifficulty" v-model="form.targetDifficulty" class="dsh-select">
+            <option :value="null">不指定</option>
+            <option value="NOVICE">🌱 新手</option>
+            <option value="INTERMEDIATE">⚔️ 进阶</option>
+            <option value="HARDCORE">🔥 硬核</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-field form-field--full">
+        <label class="dsh-label" for="c-extra">额外要求（可选）</label>
+        <textarea id="c-extra" v-model="form.extraRequirements" class="dsh-textarea" rows="3" placeholder="例如：希望有密室元素、加入情感线、凶手是女性等"></textarea>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="dsh-btn dsh-btn--secondary" :disabled="running" @click="onRandom">
+          🎲 随机灵感
+        </button>
+        <button type="button" class="dsh-btn dsh-btn--primary" :disabled="running" @click="runCompare">
           {{ running ? '⏳ 测试中，预计需要几分钟…' : '🚀 开始对比测试' }}
         </button>
       </div>
@@ -90,8 +133,10 @@
           充分体现了"大模型+小模型"协同架构的优势。
         </p>
         <div style="margin-top: 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-          <button class="dsh-btn dsh-btn--primary" :disabled="saving || saved" @click="saveResult">
-            {{ saving ? '保存中…' : saved ? '✅ 已保存' : '💾 保存对比记录' }}
+          <span v-if="saved" style="color: var(--dsw-alias-state-success-primary, #27ae60); font-size: 0.82rem;">✅ 对比记录已自动保存</span>
+          <span v-if="saving" style="color: var(--dsw-text-tertiary); font-size: 0.82rem;">正在自动保存对比记录…</span>
+          <button v-if="!saved && !saving" class="dsh-btn dsh-btn--secondary" :disabled="saving" @click="saveResult">
+            💾 手动保存
           </button>
           <span v-if="saveError" style="color: var(--dsw-alias-state-error-primary); font-size: 0.82rem;">{{ saveError }}</span>
         </div>
@@ -106,14 +151,38 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, reactive, ref } from 'vue'
 import { Chart, registerables } from 'chart.js'
 import { useApi } from '../composables/useApi'
+import { randomInspiration } from '../data/presets'
 import { STEP_LABELS, type GenerateRequest, type ScriptPackage, type ComparisonReport } from '../types'
 
 Chart.register(...registerables)
 
 const { generateStream, saveComparison } = useApi()
+
+// 对比测试自定义选题表单
+const initInsp = randomInspiration()
+const form = reactive<GenerateRequest>({
+  theme: initInsp.theme,
+  era: initInsp.era,
+  playerCount: initInsp.playerCount,
+  durationHours: initInsp.durationHours,
+  horrorLevel: initInsp.horrorLevel,
+  extraRequirements: initInsp.extraRequirements,
+  mode: 'LLM_ONLY',
+  targetDifficulty: null
+})
+
+function onRandom() {
+  const insp = randomInspiration()
+  form.theme = insp.theme
+  form.era = insp.era
+  form.playerCount = insp.playerCount
+  form.durationHours = insp.durationHours
+  form.horrorLevel = insp.horrorLevel
+  form.extraRequirements = insp.extraRequirements
+}
 
 const running = ref(false)
 const error = ref('')
@@ -191,31 +260,39 @@ async function runCompare() {
   timeB.value = 0
 
   const base: GenerateRequest = {
-    theme: '民国豪门恩怨',
-    era: '民国',
-    playerCount: 6,
-    durationHours: 3,
-    horrorLevel: 3,
-    extraRequirements: '',
-    mode: 'LLM_ONLY'
+    theme: form.theme,
+    era: form.era,
+    playerCount: form.playerCount,
+    durationHours: form.durationHours,
+    horrorLevel: form.horrorLevel,
+    extraRequirements: form.extraRequirements,
+    mode: 'LLM_ONLY',
+    targetDifficulty: form.targetDifficulty
   }
 
   try {
-    // 模式 A：纯大模型
-    const t1 = performance.now()
-    const pkgLLM = await generateStream({ ...base, mode: 'LLM_ONLY' }, (p) => {
-      if (p.type === 'progress') stepA.value = STEP_LABELS[p.step] || p.message || p.step
-    })
-    timeA.value = (performance.now() - t1) / 1000
-
-    // 模式 B：协同
-    phase.value = 'B'
+    // 模式 A 和模式 B 并行执行（无依赖关系）
+    phase.value = 'A'
+    stepA.value = '准备中…'
     stepB.value = '准备中…'
-    const t2 = performance.now()
-    const pkgCoop = await generateStream({ ...base, mode: 'LLM_SMALL_COOP' }, (p) => {
-      if (p.type === 'progress') stepB.value = STEP_LABELS[p.step] || p.message || p.step
-    })
-    timeB.value = (performance.now() - t2) / 1000
+    timeA.value = 0
+    timeB.value = 0
+
+    const t0 = performance.now()
+
+    const [pkgLLM, pkgCoop] = await Promise.all([
+      // 模式 A：纯大模型
+      generateStream({ ...base, mode: 'LLM_ONLY' }, (p) => {
+        if (p.type === 'progress') stepA.value = STEP_LABELS[p.step] || p.message || p.step
+      }),
+      // 模式 B：协同
+      generateStream({ ...base, mode: 'LLM_SMALL_COOP' }, (p) => {
+        if (p.type === 'progress') stepB.value = STEP_LABELS[p.step] || p.message || p.step
+      })
+    ])
+
+    timeA.value = (performance.now() - t0) / 1000
+    timeB.value = timeA.value // 并行执行，总耗时相同
 
     phase.value = 'done'
 
@@ -244,6 +321,9 @@ async function runCompare() {
 
     await nextTick()
     drawCharts()
+
+    // 测试完成后自动保存对比记录
+    await saveResult()
   } catch (err) {
     error.value = err instanceof Error ? err.message : '对比测试出错'
   } finally {
@@ -285,7 +365,7 @@ async function saveResult() {
 
     // 单场景报告：scenarios 数组里放一份，summary 也取这份场景的指标
     const scenario: ComparisonReport['scenarios'][number] = {
-      scenarioName: '实时对比测试',
+      scenarioName: lastReq.theme || '实时对比测试',
       request: { ...lastReq, mode: 'LLM_ONLY' },
       llmOnly,
       llmSmallCoop,
@@ -338,6 +418,16 @@ function drawCharts() {
   const labels = ['纯大模型', '协同模式']
   const deck500 = 'rgb(65, 118, 230)'
   const deck400 = 'rgb(122, 170, 255)'
+
+  // 从 CSS 变量读取颜色，适配暗色/亮色主题
+  const rootStyle = getComputedStyle(document.documentElement)
+  const cssVar = (name: string, fallback: string) => {
+    const v = rootStyle.getPropertyValue(name).trim()
+    return v || fallback
+  }
+  const tickColor = cssVar('--dsw-text-tertiary', 'rgba(128,128,128,0.6)')
+  const gridColor = cssVar('--dsw-border', 'rgba(128,128,128,0.1)')
+  const labelColor = cssVar('--dsw-text-secondary', 'rgba(128,128,128,0.7)')
 
   destroyCharts()
 
@@ -412,9 +502,9 @@ function drawCharts() {
           r: {
             beginAtZero: true,
             max: 100,
-            ticks: { color: 'rgba(255,255,255,0.6)' },
-            grid: { color: 'rgba(255,255,255,0.1)' },
-            pointLabels: { color: 'rgba(255,255,255,0.7)' }
+            ticks: { color: tickColor },
+            grid: { color: gridColor },
+            pointLabels: { color: labelColor }
           }
         }
       }
@@ -438,6 +528,31 @@ function destroyCharts() {
 .compare-topbar h2 {
   font-size: 1.4rem;
   font-weight: 700;
+}
+
+.form-card {
+  margin-bottom: 24px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.form-field--full {
+  margin-bottom: 16px;
+}
+
+.form-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.form-actions .dsh-btn--primary {
+  flex: 1;
+  padding: 12px;
 }
 
 .info-card {

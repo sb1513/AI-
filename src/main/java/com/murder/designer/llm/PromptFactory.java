@@ -277,6 +277,91 @@ public class PromptFactory {
         return List.of(ChatMessage.system(SYSTEM_PROMPT), ChatMessage.user(user));
     }
 
+    /**
+     * 构造 AI 定向修改提示词：用户给出自然语言指令，AI 据此修改指定模块。
+     *
+     * @param req             原始请求（提供题材/时代等上下文）
+     * @param module          模块名称
+     * @param instruction     用户的修改指令
+     * @param currentDataJson 当前模块的 JSON 数据
+     * @param contextJson     其他模块的上下文 JSON（仅供参考，不可修改）
+     */
+    public List<ChatMessage> aiEditModule(GenerateRequest req, String module, String instruction,
+                                           String currentDataJson, String contextJson) {
+        String moduleDesc = switch (module) {
+            case "characters" -> "角色列表";
+            case "timeline" -> "时间线";
+            case "clues" -> "线索卡";
+            case "scripts" -> "角色个人剧本";
+            case "endings" -> "结局分支";
+            case "manual" -> "主持人手册";
+            case "truth" -> "案件真相";
+            default -> module;
+        };
+
+        String outputSchema = switch (module) {
+            case "characters" -> """
+                {"characters": [
+                  {"id":"C1","name":"张三","age":30,"gender":"男","occupation":"...",
+                   "appearance":"外貌描述","personality":"性格","background":"背景故事",
+                   "secretMission":"秘密任务/隐藏动机",
+                   "relations":[{"target":"李四","relation":"仇人","detail":"具体关系"}],
+                   "roleType":"NORMAL"}
+                ]}""";
+            case "timeline" -> """
+                {"timeline": [
+                  {"time":"20:00","event":"事件描述","involved":["张三","李四"]}
+                ]}""";
+            case "clues" -> """
+                {"clueCards": [
+                  {"id":"K1","round":1,"type":"PHYSICAL","location":"书房",
+                   "content":"线索内容","isPublic":true,"relatedCharacter":"张三","hint":"调查提示"}
+                ]}""";
+            case "scripts" -> """
+                {"scripts": {
+                  "张三": {"knownInfo":"已知信息","secret":"隐藏秘密",
+                           "objectives":["目标1","目标2"],
+                           "suggestedLines":["台词1"],
+                           "scriptText":"完整剧本正文"}
+                }}""";
+            case "endings" -> """
+                {"endings": [
+                  {"condition":"触发条件","narrative":"结局叙事"}
+                ]}""";
+            case "manual" -> """
+                {"hostManual": {
+                  "gameFlow":[{"phase":"阶段名","duration":"时长","instructions":"主持指引"}],
+                  "keyMoments":["关键时刻1"],
+                  "backupHints":["备用提示1"],
+                  "votingGuide":"投票指引文本"
+                }}""";
+            case "truth" -> """
+                {"truth": "完整的真相叙述"}""";
+            default -> "{}";
+        };
+
+        String user = String.format("""
+            用户要求对剧本中的「%s」模块进行以下修改：
+
+            【修改指令】
+            %s
+
+            【当前该模块的数据】
+            %s
+
+            【其他模块上下文（仅供参考，不要修改）】
+            %s
+
+            请根据用户的修改指令，对该模块进行修改。保持未被提及的部分不变，只输出修改后的完整 JSON。
+            注意：修改后的内容必须与剧本其他部分保持逻辑一致。
+
+            请按如下 JSON 结构输出：
+            %s
+            """, moduleDesc, instruction, currentDataJson, contextJson, outputSchema);
+
+        return List.of(ChatMessage.system(SYSTEM_PROMPT), ChatMessage.user(user));
+    }
+
     private String toJson(Object obj) {
         try {
             return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(obj);

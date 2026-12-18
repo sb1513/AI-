@@ -36,6 +36,15 @@
               <option value="LLM_ONLY">⚡ 纯大模型生成（用于对比测试）</option>
             </select>
           </div>
+          <div class="form-field">
+            <label class="dsh-label" for="targetDifficulty">目标难度（可选）</label>
+            <select id="targetDifficulty" v-model="form.targetDifficulty" class="dsh-select">
+              <option :value="null">不指定（自动评估）</option>
+              <option value="NOVICE">🌱 新手</option>
+              <option value="INTERMEDIATE">⚔️ 进阶</option>
+              <option value="HARDCORE">🔥 硬核</option>
+            </select>
+          </div>
         </div>
 
         <div class="form-field form-field--full">
@@ -100,7 +109,8 @@ const form = reactive<GenerateRequest>({
   durationHours: initInsp.durationHours,
   horrorLevel: initInsp.horrorLevel,
   extraRequirements: initInsp.extraRequirements,
-  mode: 'LLM_SMALL_COOP'
+  mode: 'LLM_SMALL_COOP',
+  targetDifficulty: null
 })
 
 // 重新进入页面时清掉旧的错误提示（保留进行中的进度）
@@ -251,19 +261,9 @@ function onRandom() {
   text-align: center;
 }
 
-.dsh-btn--danger {
-  background: var(--dsw-alias-state-error-primary, #e74c3c);
-  color: #fff;
-  border: none;
-  padding: 10px 32px;
-  border-radius: 8px;
-  cursor: pointer;
-  font-size: 0.95rem;
-  transition: opacity 0.15s;
-}
-
-.dsh-btn--danger:hover {
-  opacity: 0.85;
+.progress-actions .dsh-btn--danger {
+  padding: 14px 32px;
+  font-size: 1rem;
 }
 
 @media (max-width: 640px) {

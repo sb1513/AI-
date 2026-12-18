@@ -17,11 +17,13 @@
         "角色规模" : 100.0,
         "氛围张力" : 0.0
       },
-      "recommendedPlayers" : "8-10人，适合资深推理爱好者"
+      "recommendedPlayers" : "8-10人，适合资深推理爱好者",
+      "targetDifficulty" : null,
+      "targetDeviation" : null
     },
-    "generatedAt" : [ 2026, 12, 15, 16, 59, 33, 964758300 ],
+    "generatedAt" : [ 2026, 12, 18, 16, 0, 16, 855247900 ],
     "mode" : "LLM_SMALL_COOP",
-    "logicScore" : 45.0,
+    "logicScore" : 90.0,
     "generationRounds" : 4
   },
   "characters" : [ {
@@ -295,13 +297,13 @@
   }, {
     "id" : "C11",
     "name" : "黄琳",
-    "age" : 27,
+    "age" : 18,
     "gender" : "女",
-    "occupation" : "模特",
-    "appearance" : "身材高挑，妆容精致，气质时尚，经常出现在时装秀和拍摄现场。",
-    "personality" : "自信独立，重视外表和事业，在感情中不轻易妥协，喜欢新鲜刺激。",
-    "background" : "在拍摄现场认识林默，对方承诺帮她拍摄个人写真集。她被对方的专业和浪漫吸引。",
-    "secretMission" : "查明林默是否真的有能力帮她出名，还是只是利用她。",
+    "occupation" : "爱挖矿的小女孩",
+    "appearance" : "身材娇小，穿着宽松的运动装，手臂上沾有灰尘，眼神坚定且充满好奇，给人一种充满活力的少年感。",
+    "personality" : "好奇心强，执着专注，不轻易服从常规，在面对欺骗时表现出出乎意料的果断与勇气。",
+    "background" : "在一次偶然的机会下接触到林默，对方承诺帮她拍摄个人写真集并引导她进入时尚圈。她被对方的专业和浪漫吸引，但内心始终保持着对真相的探索欲。",
+    "secretMission" : "查明林默是否真的有能力帮她出名，还是只是利用她，并揭露其欺骗行为。",
     "relations" : [ {
       "target" : "林默",
       "relation" : "摄影合作对象",
@@ -373,13 +375,13 @@
   "murderer" : {
     "id" : "C11",
     "name" : "黄琳",
-    "age" : 27,
+    "age" : 18,
     "gender" : "女",
-    "occupation" : "模特",
-    "appearance" : "身材高挑，妆容精致，气质时尚，经常出现在时装秀和拍摄现场。",
-    "personality" : "自信独立，重视外表和事业，在感情中不轻易妥协，喜欢新鲜刺激。",
-    "background" : "在拍摄现场认识林默，对方承诺帮她拍摄个人写真集。她被对方的专业和浪漫吸引。",
-    "secretMission" : "查明林默是否真的有能力帮她出名，还是只是利用她。",
+    "occupation" : "爱挖矿的小女孩",
+    "appearance" : "身材娇小，穿着宽松的运动装，手臂上沾有灰尘，眼神坚定且充满好奇，给人一种充满活力的少年感。",
+    "personality" : "好奇心强，执着专注，不轻易服从常规，在面对欺骗时表现出出乎意料的果断与勇气。",
+    "background" : "在一次偶然的机会下接触到林默，对方承诺帮她拍摄个人写真集并引导她进入时尚圈。她被对方的专业和浪漫吸引，但内心始终保持着对真相的探索欲。",
+    "secretMission" : "查明林默是否真的有能力帮她出名，还是只是利用她，并揭露其欺骗行为。",
     "relations" : [ {
       "target" : "林默",
       "relation" : "摄影合作对象",
@@ -725,68 +727,14 @@
   "logicIssues" : [ {
     "type" : "MOTIVE_INCONSISTENT",
     "severity" : "WARNING",
-    "location" : "林默",
-    "description" : "角色 林默 的动机与行为相似度仅 0.01，可能不一致",
-    "suggestion" : "检查林默的背景设定与行为是否匹配，调整秘密任务或时间线中的参与"
-  }, {
-    "type" : "MOTIVE_INCONSISTENT",
-    "severity" : "WARNING",
-    "location" : "苏晓",
-    "description" : "角色 苏晓 的动机与行为相似度仅 0.00，可能不一致",
-    "suggestion" : "检查苏晓的背景设定与行为是否匹配，调整秘密任务或时间线中的参与"
-  }, {
-    "type" : "MOTIVE_INCONSISTENT",
-    "severity" : "WARNING",
-    "location" : "陈思",
-    "description" : "角色 陈思 的动机与行为相似度仅 0.00，可能不一致",
-    "suggestion" : "检查陈思的背景设定与行为是否匹配，调整秘密任务或时间线中的参与"
-  }, {
-    "type" : "MOTIVE_INCONSISTENT",
-    "severity" : "WARNING",
-    "location" : "李雪",
-    "description" : "角色 李雪 的动机与行为相似度仅 0.00，可能不一致",
-    "suggestion" : "检查李雪的背景设定与行为是否匹配，调整秘密任务或时间线中的参与"
-  }, {
-    "type" : "MOTIVE_INCONSISTENT",
-    "severity" : "WARNING",
-    "location" : "王语",
-    "description" : "角色 王语 的动机与行为相似度仅 0.00，可能不一致",
-    "suggestion" : "检查王语的背景设定与行为是否匹配，调整秘密任务或时间线中的参与"
-  }, {
-    "type" : "MOTIVE_INCONSISTENT",
-    "severity" : "WARNING",
-    "location" : "赵薇",
-    "description" : "角色 赵薇 的动机与行为相似度仅 0.00，可能不一致",
-    "suggestion" : "检查赵薇的背景设定与行为是否匹配，调整秘密任务或时间线中的参与"
-  }, {
-    "type" : "MOTIVE_INCONSISTENT",
-    "severity" : "WARNING",
     "location" : "孙瑶",
-    "description" : "角色 孙瑶 的动机与行为相似度仅 0.00，可能不一致",
+    "description" : "角色 孙瑶 的动机与行为相似度仅 0.14，可能不一致",
     "suggestion" : "检查孙瑶的背景设定与行为是否匹配，调整秘密任务或时间线中的参与"
   }, {
     "type" : "MOTIVE_INCONSISTENT",
     "severity" : "WARNING",
-    "location" : "周然",
-    "description" : "角色 周然 的动机与行为相似度仅 0.00，可能不一致",
-    "suggestion" : "检查周然的背景设定与行为是否匹配，调整秘密任务或时间线中的参与"
-  }, {
-    "type" : "MOTIVE_INCONSISTENT",
-    "severity" : "WARNING",
     "location" : "吴婷",
-    "description" : "角色 吴婷 的动机与行为相似度仅 0.00，可能不一致",
+    "description" : "角色 吴婷 的动机与行为相似度仅 0.15，可能不一致",
     "suggestion" : "检查吴婷的背景设定与行为是否匹配，调整秘密任务或时间线中的参与"
-  }, {
-    "type" : "MOTIVE_INCONSISTENT",
-    "severity" : "WARNING",
-    "location" : "郑敏",
-    "description" : "角色 郑敏 的动机与行为相似度仅 0.00，可能不一致",
-    "suggestion" : "检查郑敏的背景设定与行为是否匹配，调整秘密任务或时间线中的参与"
-  }, {
-    "type" : "MOTIVE_INCONSISTENT",
-    "severity" : "WARNING",
-    "location" : "黄琳",
-    "description" : "角色 黄琳 的动机与行为相似度仅 0.00，可能不一致",
-    "suggestion" : "检查黄琳的背景设定与行为是否匹配，调整秘密任务或时间线中的参与"
   } ]
 }

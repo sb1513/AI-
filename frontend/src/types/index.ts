@@ -10,6 +10,7 @@ export interface GenerateRequest {
   horrorLevel: number
   extraRequirements: string
   mode: GenerationMode
+  targetDifficulty: DifficultyLevel | null
 }
 
 // ============== 进度事件（SSE） ==============
@@ -75,6 +76,8 @@ export interface DifficultyReport {
   stars: number
   dimensionScores: Record<string, number>
   recommendedPlayers: string
+  targetDifficulty: DifficultyLevel | null
+  targetDeviation: string | null
 }
 
 export interface Meta {

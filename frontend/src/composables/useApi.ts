@@ -1,4 +1,4 @@
-import type { GenerateRequest, GenerationProgress, Meta, ScriptPackage, ComparisonReport } from '../types'
+import type { GenerateRequest, GenerationProgress, Meta, ScriptPackage, ComparisonReport, ClueCard, GameCharacter, TimelineEvent, CharacterScript, HostManual, Ending } from '../types'
 
 const BASE = '/api'
 
@@ -110,9 +110,116 @@ export function useApi() {
     return `${BASE}/export/${id}/pdf`
   }
 
-  /** 停止当前进行中的生成 */
-  async function stopGeneration(): Promise<boolean> {
-    const resp = await fetch(`${BASE}/generate/stop`, { method: 'POST' })
+  /** 获取 JSON 导出 URL */
+  function getJsonUrl(id: string): string {
+    return `${BASE}/export/${id}`
+  }
+
+  /** 重新生成某个模块 */
+  async function regenerateModule(id: string, module: string, req?: GenerateRequest): Promise<ScriptPackage | null> {
+    const resp = await fetch(`${BASE}/scripts/${id}/regenerate?module=${module}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(req || {})
+    })
+    if (!resp.ok) throw new Error(`重新生成失败: HTTP ${resp.status}`)
+    return resp.json()
+  }
+
+  /** 更新线索卡列表 */
+  async function updateClues(id: string, clues: ClueCard[], req?: GenerateRequest): Promise<ScriptPackage | null> {
+    const resp = await fetch(`${BASE}/scripts/${id}/clues`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clues, request: req || null })
+    })
+    if (!resp.ok) throw new Error(`更新线索失败: HTTP ${resp.status}`)
+    return resp.json()
+  }
+
+  /** 更新角色列表 */
+  async function updateCharacters(id: string, characters: GameCharacter[], req?: GenerateRequest): Promise<ScriptPackage | null> {
+    const resp = await fetch(`${BASE}/scripts/${id}/characters`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ characters, request: req || null })
+    })
+    if (!resp.ok) throw new Error(`更新角色失败: HTTP ${resp.status}`)
+    return resp.json()
+  }
+
+  /** 更新时间线 */
+  async function updateTimeline(id: string, timeline: TimelineEvent[], req?: GenerateRequest): Promise<ScriptPackage | null> {
+    const resp = await fetch(`${BASE}/scripts/${id}/timeline`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ timeline, request: req || null })
+    })
+    if (!resp.ok) throw new Error(`更新时间线失败: HTTP ${resp.status}`)
+    return resp.json()
+  }
+
+  /** 更新角色个人剧本 */
+  async function updateScripts(id: string, scripts: Record<string, CharacterScript>, req?: GenerateRequest): Promise<ScriptPackage | null> {
+    const resp = await fetch(`${BASE}/scripts/${id}/scripts`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ scripts, request: req || null })
+    })
+    if (!resp.ok) throw new Error(`更新个人剧本失败: HTTP ${resp.status}`)
+    return resp.json()
+  }
+
+  /** 更新结局分支 */
+  async function updateEndings(id: string, endings: Ending[], req?: GenerateRequest): Promise<ScriptPackage | null> {
+    const resp = await fetch(`${BASE}/scripts/${id}/endings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ endings, request: req || null })
+    })
+    if (!resp.ok) throw new Error(`更新结局失败: HTTP ${resp.status}`)
+    return resp.json()
+  }
+
+  /** 更新主持人手册 */
+  async function updateHostManual(id: string, manual: HostManual, req?: GenerateRequest): Promise<ScriptPackage | null> {
+    const resp = await fetch(`${BASE}/scripts/${id}/manual`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ manual, request: req || null })
+    })
+    if (!resp.ok) throw new Error(`更新主持人手册失败: HTTP ${resp.status}`)
+    return resp.json()
+  }
+
+  /** 更新真相文本 */
+  async function updateTruth(id: string, truth: string, req?: GenerateRequest): Promise<ScriptPackage | null> {
+    const resp = await fetch(`${BASE}/scripts/${id}/truth`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ truth, request: req || null })
+    })
+    if (!resp.ok) throw new Error(`更新真相失败: HTTP ${resp.status}`)
+    return resp.json()
+  }
+
+  /** AI 定向修改某个模块 */
+  async function aiEditModule(id: string, module: string, instruction: string, req?: GenerateRequest): Promise<ScriptPackage | null> {
+    const resp = await fetch(`${BASE}/scripts/${id}/ai-edit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ module, instruction, request: req || null })
+    })
+    if (!resp.ok) throw new Error(`AI修改失败: HTTP ${resp.status}`)
+    return resp.json()
+  }
+
+  /** 停止进行中的生成（可指定 taskId 停止特定任务） */
+  async function stopGeneration(taskId?: string): Promise<boolean> {
+    const url = taskId
+      ? `${BASE}/generate/stop?taskId=${encodeURIComponent(taskId)}`
+      : `${BASE}/generate/stop`
+    const resp = await fetch(url, { method: 'POST' })
     if (!resp.ok) return false
     return resp.json()
   }
@@ -147,6 +254,9 @@ export function useApi() {
     return resp.json()
   }
 
-  return { generate, generateStream, getPackage, listScripts, deleteScript, getPdfUrl, stopGeneration,
+  return { generate, generateStream, getPackage, listScripts, deleteScript, getPdfUrl, getJsonUrl,
+           stopGeneration, regenerateModule, updateClues,
+           updateCharacters, updateTimeline, updateScripts, updateEndings, updateHostManual, updateTruth,
+           aiEditModule,
            saveComparison, listComparisons, getComparison, deleteComparison }
 }

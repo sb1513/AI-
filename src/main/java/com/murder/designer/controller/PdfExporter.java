@@ -27,17 +27,70 @@ public final class PdfExporter {
     public static byte[] export(ScriptPackage pkg) {
         try (ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
             Document doc = new Document(PageSize.A4, 50, 50, 50, 50);
-            PdfWriter.getInstance(doc, bos);
+            PdfWriter writer = PdfWriter.getInstance(doc, bos);
             doc.open();
 
             BaseFont bf = BaseFont.createFont("STSong-Light", "UniGB-UCS2-H", BaseFont.NOT_EMBEDDED);
-            Font titleFont = new Font(bf, 22, Font.BOLD);
+            Font titleFont = new Font(bf, 26, Font.BOLD);
+            Font subtitleFont = new Font(bf, 14, Font.NORMAL);
+            Font coverMetaFont = new Font(bf, 12, Font.NORMAL);
+            Font tocFont = new Font(bf, 12, Font.NORMAL);
             Font headingFont = new Font(bf, 16, Font.BOLD);
             Font bodyFont = new Font(bf, 11, Font.NORMAL);
             Font smallFont = new Font(bf, 10, Font.NORMAL);
 
             com.murder.designer.model.Meta meta = pkg.meta();
 
+            // ── 封面页 ──
+            // 顶部留白
+            for (int i = 0; i < 6; i++) {
+                doc.add(new Paragraph(" ", bodyFont));
+            }
+            Paragraph coverTitle = new Paragraph(clean(meta.title()), titleFont);
+            coverTitle.setAlignment(Element.ALIGN_CENTER);
+            doc.add(coverTitle);
+            doc.add(new Paragraph(" ", bodyFont));
+            Paragraph coverSubtitle = new Paragraph("AI 剧本杀智能设计系统", subtitleFont);
+            coverSubtitle.setAlignment(Element.ALIGN_CENTER);
+            doc.add(coverSubtitle);
+            doc.add(new Paragraph(" ", bodyFont));
+            doc.add(new Paragraph(" ", bodyFont));
+            // 封面信息
+            Paragraph coverInfo = new Paragraph();
+            coverInfo.setAlignment(Element.ALIGN_CENTER);
+            coverInfo.add(new Phrase("题材：" + clean(meta.theme()) + "\n", coverMetaFont));
+            coverInfo.add(new Phrase("时代：" + clean(meta.era()) + "\n", coverMetaFont));
+            coverInfo.add(new Phrase("玩家人数：" + meta.playerCount() + " 人\n", coverMetaFont));
+            coverInfo.add(new Phrase("游戏时长：" + meta.durationHours() + " 小时\n", coverMetaFont));
+            coverInfo.add(new Phrase("难度：" + difficultyLabel(meta.difficulty().level()) + "（" + meta.difficulty().stars() + "星）\n", coverMetaFont));
+            coverInfo.add(new Phrase("逻辑评分：" + meta.logicScore() + "\n", coverMetaFont));
+            coverInfo.add(new Phrase("生成模式：" + modeLabel(meta.mode()) + "\n", coverMetaFont));
+            coverInfo.add(new Phrase("生成时间：" + meta.generatedAt(), coverMetaFont));
+            doc.add(coverInfo);
+            doc.newPage();
+
+            // ── 目录页 ──
+            Paragraph tocTitle = new Paragraph("目  录", headingFont);
+            tocTitle.setAlignment(Element.ALIGN_CENTER);
+            doc.add(tocTitle);
+            doc.add(new Paragraph(" ", bodyFont));
+
+            String[] tocSections = {
+                "一、角色列表",
+                "二、案件真相",
+                "三、时间线",
+                "四、线索卡",
+                "五、角色个人剧本",
+                "六、主持人手册",
+                "七、结局分支"
+            };
+            for (String section : tocSections) {
+                doc.add(new Paragraph("    " + section, tocFont));
+            }
+            doc.add(new Paragraph(" ", bodyFont));
+            doc.newPage();
+
+            // ── 正文 ──
             // 标题
             Paragraph title = new Paragraph(clean(meta.title()), titleFont);
             title.setAlignment(Element.ALIGN_CENTER);
@@ -129,6 +182,21 @@ public final class PdfExporter {
         return switch (type) {
             case PHYSICAL -> "物证";
             case WITNESS -> "人证";
+        };
+    }
+
+    private static String difficultyLabel(DifficultyLevel level) {
+        return switch (level) {
+            case NOVICE -> "新手";
+            case INTERMEDIATE -> "进阶";
+            case HARDCORE -> "硬核";
+        };
+    }
+
+    private static String modeLabel(GenerationMode mode) {
+        return switch (mode) {
+            case LLM_ONLY -> "纯大模型";
+            case LLM_SMALL_COOP -> "大模型+小模型协同";
         };
     }
 

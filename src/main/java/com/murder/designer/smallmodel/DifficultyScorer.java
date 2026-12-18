@@ -32,6 +32,10 @@ public class DifficultyScorer {
     private static final Logger log = LoggerFactory.getLogger(DifficultyScorer.class);
 
     public DifficultyReport score(ScriptPackage pkg) {
+        return score(pkg, null);
+    }
+
+    public DifficultyReport score(ScriptPackage pkg, DifficultyLevel target) {
         Meta meta = pkg.meta();
         int clueCount = pkg.clueCards() != null ? pkg.clueCards().size() : 0;
         int charCount = pkg.characters() != null ? pkg.characters().size() : 0;
@@ -75,7 +79,42 @@ public class DifficultyScorer {
         };
 
         log.info("难度评分完成：总分={}, 星级={}, 等级={}", round(total), stars, level);
-        return new DifficultyReport(level, stars, dimensions, recommended);
+
+        // 目标难度偏差评估
+        String deviation = null;
+        if (target != null) {
+            deviation = computeDeviation(level, target);
+            log.info("目标难度={}, 实际难度={}, 偏差={}", target, level, deviation);
+        }
+        return new DifficultyReport(level, stars, dimensions, recommended, target, deviation);
+    }
+
+    private String computeDeviation(DifficultyLevel actual, DifficultyLevel target) {
+        if (actual == target) {
+            return "完全匹配：实际难度与目标难度一致，无需调整。";
+        }
+        int actualRank = levelRank(actual);
+        int targetRank = levelRank(target);
+        int diff = Math.abs(actualRank - targetRank);
+        String direction = actualRank > targetRank ? "偏高" : "偏低";
+        return String.format("偏差%s（%d档）：实际难度「%s」%s目标难度「%s」。",
+            direction, diff, levelLabel(actual), direction, levelLabel(target));
+    }
+
+    private int levelRank(DifficultyLevel level) {
+        return switch (level) {
+            case NOVICE -> 1;
+            case INTERMEDIATE -> 2;
+            case HARDCORE -> 3;
+        };
+    }
+
+    private String levelLabel(DifficultyLevel level) {
+        return switch (level) {
+            case NOVICE -> "新手";
+            case INTERMEDIATE -> "进阶";
+            case HARDCORE -> "硬核";
+        };
     }
 
     private int totalToStars(double total) {
